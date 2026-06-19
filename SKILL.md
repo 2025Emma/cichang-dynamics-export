@@ -1,25 +1,25 @@
 ---
 name: cichang-dynamics-export
-description: 导出磁场（cichang.net）诺言社区会员的全部动态为markdown文档（含图片下载）。当用户要求下载/导出/抓取磁常社区某个会员的动态、帖子、帖子记录时触发。输入会员ID即可批量抓取全部动态+图片并生成结构化markdown文件。
+description: 导出磁场（cichang.net）诺言社区会员的全部动态为markdown文档（含图片下载）。当用户要求下载/导出/抓取磁场社区某个会员的动态、帖子、帖子记录时触发。输入会员ID即可批量抓取全部动态+图片并生成结构化markdown文件。
 category: 其他自建
 author: 荷荷
 type: 数据抓取
 ---
 
-# 磁常社区动态导出技能
+# 磁场社区动态导出技能
 
-将磁常（诺言）社区指定会员的所有动态**批量导出为结构化 Markdown 文档，包含动态中的全部图片**。
+将磁场（诺言）社区指定会员的所有动态**批量导出为结构化 Markdown 文档，包含动态中的全部图片**。
 
 ## 触发条件
 
-- 用户要求导出/下载/抓取/备份磁常（诺言）社区的**个人动态**
+- 用户要求导出/下载/抓取/备份磁场（诺言）社区的**个人动态**
 - 用户提供了**会员ID**（或会员名 + 社区信息）
 - 关键词：导出动态、下载帖子、社区动态备份、抓取社区内容
 
 ## 前置依赖
 
 - **agent-browser** 已全局安装（`npm install -g agent-browser`）
-- 浏览器已登录磁常社区（m.cichang.net），且登录状态有效
+- 浏览器已登录磁场社区（m.cichang.net），且登录状态有效
 - Python 3.x（用于解析和生成 markdown）
 
 ## 核心工作流
@@ -93,7 +93,7 @@ agent-browser --session cichang_export eval -b <extract_images_base64> > {output
 ```
 
 **图片提取原理**：
-- 磁常社区的动态图片**不是 `<img>` 标签**，而是通过 CSS `background-image` 加载
+- 磁场社区的动态图片**不是 `<img>` 标签**，而是通过 CSS `background-image` 加载
 - 图片存储在七牛云 CDN：`magnet-file.qn.cichang.net`
 - `scripts/extract_images.js` 遍历所有元素的计算样式，提取非 SVG 的 `background-image` URL
 - 同时也检查 `<img>` 标签中排除头像/图标后的实际照片
