@@ -26,8 +26,7 @@
 1. 用电脑浏览器访问磁场社区：`https://m.cichang.net/community/595312894dd6a31af80a80d5`
 2. 微信扫码登录
 3. 在会员页面找到自己的会员 ID，样例如下：
-[[附件/131f2315cc8b7c88ac45384e3b99ddeb_MD5.jpg|Open: Pasted image 20260619131548.png]]
-![[附件/131f2315cc8b7c88ac45384e3b99ddeb_MD5.jpg]]
+![会员ID位置示意](images/find-member-id.jpg)
 
 4. 头像旁边的 ID 数字就是你的会员 ID。
 ### 第 3 步：在 WorkBuddy 中运行
@@ -56,8 +55,7 @@
 ## 作者
 
 荷荷 ·更多内容详见【荷荷的 AI 炼金坊】
-[[附件/e8fe6105bdb1663349cde244261b9a2e_MD5.jpg|Open: 6fb6d715e56663ec5a6131c70f451664.jpg]]
-![[附件/e8fe6105bdb1663349cde244261b9a2e_MD5.jpg]]
+![荷荷的AI炼金坊](images/author-qr.jpg)
 ---
 
 *如果这个工具帮到了你，点个 ⭐ Star 支持一下~*
