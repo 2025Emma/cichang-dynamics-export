@@ -23,7 +23,50 @@
 ---
 ```
 
-## 安装前准备
+## 🚀 在 WorkBuddy 中使用（推荐，最简单）
+
+本工具是一个 **WorkBuddy Skill**，装好就能对话式使用，无需手动敲命令。
+
+### 第 1 步：安装 WorkBuddy
+
+下载并安装 WorkBuddy：
+
+👉 [https://www.codebuddy.cn/fission/?inviteCode=z9txsq0f0fipxay](https://www.codebuddy.cn/fission/?inviteCode=z9txsq0f0fipxay)
+
+### 第 2 步：获取你的会员 ID
+
+1. 用电脑浏览器访问磁场社区：`https://m.cichang.net/community/595312894dd6a31af80a80d5`
+2. 微信扫码登录
+3. 进入你**自己的个人主页**，浏览器地址栏 URL 形如：
+   ```
+   https://m.cichang.net/community/595312894dd6a31af80a80d5/profile/357768
+   ```
+4. 复制 `/profile/` 后面的那串数字（例如 `357768`）—— 这就是你的会员 ID
+
+### 第 3 步：在 WorkBuddy 中运行
+
+在 WorkBuddy 对话框输入以下内容（把会员 ID 换成你自己的）：
+
+```
+请通过 Chrome 浏览器，访问 https://m.cichang.net/community/595312894dd6a31af80a80d5，
+找到会员 ID 为 357768 的用户，把她所有的动态都导出为 Markdown 文件（含图片下载）。
+```
+
+然后等一会儿，AI 会自动帮你翻页、下载图片、生成 Markdown 文件。
+
+> ⚠️ **提示**：如果数据量大（几百条动态），中间可能需要你再次扫码登录。看到扫码提示就扫一下，AI 会接着继续干活。
+
+### 拓展玩法
+
+同样的方法，你也可以导出其他社区（如小鹅通、得到等）你有权限查看的内容。只要有网页版，告诉 AI 就行。
+
+---
+
+## 🛠 高级用法：命令行直接使用
+
+如果你想自己手动跑脚本，下面是完整步骤。
+
+### 安装前准备
 
 你需要先装好以下工具：
 
