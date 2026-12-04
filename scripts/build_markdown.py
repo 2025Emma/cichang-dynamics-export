@@ -9,7 +9,6 @@ Usage:
 import os
 import re
 import json
-import hashlib
 import argparse
 from datetime import datetime
 
@@ -19,7 +18,17 @@ def parse_pages(input_dir):
     posts = []
     seen_keys = set()
 
-    files = sorted([f for f in os.listdir(input_dir) if re.match(r'page_\d+\.txt$', f)])
+    files = sorted(
+        (f for f in os.listdir(input_dir) if re.fullmatch(r'page_\d+\.txt', f)),
+        key=lambda f: int(f[5:-4]),
+    )
+
+    def add_post(post):
+        if post and post.get('content'):
+            key = (post['date'], tuple(post['tags']), tuple(post['content']))
+            if key not in seen_keys:
+                seen_keys.add(key)
+                posts.append(post)
 
     for fname in files:
         fpath = os.path.join(input_dir, fname)
@@ -27,8 +36,10 @@ def parse_pages(input_dir):
         page_match = re.search(r'(\d+)', fname)
         page_num = page_match.group(1) if page_match else None
 
-        with open(fpath, 'r', encoding='utf-16') as f:
-            lines = f.readlines()
+        with open(fpath, 'rb') as f:
+            raw = f.read()
+        encoding = 'utf-16' if raw.startswith((b'\xff\xfe', b'\xfe\xff')) else 'utf-8-sig'
+        lines = raw.decode(encoding).splitlines()
 
         current_post = None
         post_index_on_page = 0  # Track which post we're on this page (for image mapping)
@@ -38,16 +49,12 @@ def parse_pages(input_dir):
             if not line.strip():
                 continue
 
-            if any(skip in line for skip in ['返回', '首页', '登录', '注册', '扫码']):
+            if line.strip() in {'返回', '首页', '登录', '注册', '扫码'}:
                 continue
 
             # Date pattern: start of a new post
             if re.match(r'^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$', line):
-                if current_post and current_post.get('content'):
-                    dedup_key = _dedup_key(current_post)
-                    if dedup_key not in seen_keys:
-                        seen_keys.add(dedup_key)
-                        posts.append(current_post)
+                add_post(current_post)
 
                 current_post = {
                     'date': line,
@@ -79,12 +86,7 @@ def parse_pages(input_dir):
                 current_post['content'] = []
             current_post['content'].append(line)
 
-    # Don't forget the last post
-    if current_post and current_post.get('content'):
-        dedup_key = _dedup_key(current_post)
-        if dedup_key not in seen_keys:
-            seen_keys.add(dedup_key)
-            posts.append(current_post)
+        add_post(current_post)
 
     return posts
 
@@ -131,11 +133,6 @@ def load_images(image_dir):
     return images_by_page
 
 
-def _dedup_key(post):
-    content_text = '\n'.join(post.get('content', []))
-    return hashlib.md5(content_text[:200].encode('utf-8')).hexdigest()
-
-
 def generate_markdown(posts, member_name, member_id, output_path, images_by_page=None, local_image_dir=None):
     """Generate final markdown file from parsed posts, with optional image embedding."""
     total = len(posts)
@@ -152,9 +149,6 @@ def generate_markdown(posts, member_name, member_id, output_path, images_by_page
 
     parts = [header]
 
-    # Track which page's images have been used (simple sequential assignment)
-    page_img_counters = {}  # page_num -> next_image_index to use
-
     for idx, post in enumerate(posts, 1):
         date_str = post.get('date', '未知时间')
         tags_str = ''
@@ -162,51 +156,6 @@ def generate_markdown(posts, member_name, member_id, output_path, images_by_page
             tags_str = ' ' + ' '.join(post['tags'])
 
         part = f"### [{idx}] {date_str}{tags_str}\n\n"
-
-        # Embed images for this post if available
-        if images_by_page and post.get('_page') and post['_page'] in images_by_page:
-            page_imgs = images_by_page[post['_page']]
-            
-            # Initialize or get counter for this page
-            if post['_page'] not in page_img_counters:
-                page_img_counters[post['_page']] = 0
-            
-            # Assign up to N images per post (heuristic: first post gets all page images,
-            # subsequent posts on same page get remaining - but since we can't precisely 
-            # map image-to-post position from text-only data, distribute evenly)
-            img_start = page_img_counters[post['_page']]
-            
-            # Simple heuristic: assign 1-3 images per post based on content length
-            content_len = sum(len(c) for c in post.get('content', []))
-            imgs_per_post = min(5, max(1, content_len // 200)) if page_imgs else 0
-            
-            # But don't exceed what's left
-            available = len(page_imgs) - img_start
-            actual_count = min(imgs_per_post, max(1, available)) if available > 0 else 0
-            
-            if actual_count > 0:
-                part += "<!-- images -->\n"
-                for k in range(actual_count):
-                    img_idx = img_start + k
-                    if img_idx >= len(page_imgs):
-                        break
-                    img_info = page_imgs[img_idx]
-                    img_url = img_info.get('url', '')
-                    
-                    if local_image_dir:
-                        # Use local relative path
-                        ext = _get_ext(img_url)
-                        local_fname = f"p{post['_page']}_{img_idx:02d}.{ext}"
-                        local_path = os.path.join(local_image_dir, local_fname)
-                        if os.path.exists(local_path):
-                            part += f"![动态图片]({local_fname})\n"
-                        else:
-                            part += f"![动态图片]({img_url})\n"
-                    else:
-                        part += f"![动态图片]({img_url})\n"
-                
-                page_img_counters[post['_page']] = img_start + actual_count
-                part += "<!-- /images -->\n\n"
 
         # Content body
         if post.get('content'):
@@ -227,6 +176,23 @@ def generate_markdown(posts, member_name, member_id, output_path, images_by_page
 
         part += "---\n\n"
         parts.append(part)
+
+    if images_by_page:
+        parts.append("## 历史归档配图\n\n旧采集文件记录了每张图片所在的页面。\n\n")
+        for page, images in sorted(images_by_page.items(), key=lambda pair: int(pair[0])):
+            parts.append(f"### 第 {int(page)} 页\n\n")
+            for index, image in enumerate(images):
+                url = image.get('url', '')
+                if not url:
+                    continue
+                target = url
+                if local_image_dir:
+                    filename = f"p{page}_{index:02d}.{_get_ext(url)}"
+                    path = os.path.join(local_image_dir, filename)
+                    if os.path.isfile(path):
+                        target = os.path.relpath(path, os.path.dirname(output_path) or '.').replace(os.sep, '/')
+                target = target.replace('<', '%3C').replace('>', '%3E')
+                parts.append(f"![历史配图](<{target}>)\n\n")
 
     footer = f"---\n\n*由 cichang-dynamics-export skill 自动生成 · 共 {total} 条动态*\n"
     parts.append(footer)
