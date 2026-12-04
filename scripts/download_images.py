@@ -12,12 +12,11 @@ import json
 import argparse
 import urllib.request
 import urllib.error
-import ssl
-
-# Create SSL context that doesn't verify (some CDNs have cert issues)
-SSL_CTX = ssl.create_default_context()
-SSL_CTX.check_hostname = False
-SSL_CTX.verify_mode = ssl.CERT_NONE
+import shutil
+import tempfile
+from http.client import IncompleteRead
+from pathlib import Path
+from urllib.parse import urlsplit
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
@@ -25,24 +24,84 @@ HEADERS = {
 }
 
 
+IMAGE_HOSTS = {"public.qn.cichang.net", "magnet-file.qn.cichang.net", "m.cichang.net"}
+
+
+def image_extension(header):
+    if header.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if header.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    if header.startswith((b"GIF87a", b"GIF89a")):
+        return ".gif"
+    if header[:4] == b"RIFF" and header[8:12] == b"WEBP":
+        return ".webp"
+    if header[4:12] in (b"ftypavif", b"ftypavis"):
+        return ".avif"
+    if header[4:12] in (b"ftypheic", b"ftypheix", b"ftypmif1"):
+        return ".heic"
+    return ""
+
+
+def check_url(value, hosts):
+    url = urlsplit(value)
+    if url.scheme != "https" or not url.hostname or url.username or url.password:
+        raise ValueError("图片链接必须使用 HTTPS")
+    if hosts is not None and (url.hostname not in hosts or url.port not in (443, None)):
+        raise ValueError("图片链接不在磁场的媒体域名内")
+
+
+class ImageRedirects(urllib.request.HTTPRedirectHandler):
+    def __init__(self, hosts):
+        self.hosts = hosts
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        check_url(newurl, self.hosts)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def fetch_image(url, target, *, detect_extension=False, hosts=None):
+    """Verify and stream an image to disk. Publish the file only after the response completes."""
+    check_url(url, hosts)
+    client = urllib.request.build_opener(ImageRedirects(hosts))
+    request = urllib.request.Request(url, headers=HEADERS)
+    temporary = None
+    try:
+        with client.open(request, timeout=12) as response:
+            media_type = response.headers.get_content_type()
+            header = response.read(32)
+            extension = image_extension(header)
+            if not extension or not (media_type.startswith("image/") or media_type == "application/octet-stream"):
+                raise ValueError(f"响应不是受支持的图片（{media_type}）")
+            destination = target.with_suffix(extension) if detect_extension else target
+            with tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as output:
+                temporary = Path(output.name)
+                output.write(header)
+                shutil.copyfileobj(response, output, length=256 * 1024)
+            size = response.headers.get("Content-Length")
+            if size and temporary.stat().st_size != int(size):
+                raise ValueError("下载的图片长度与响应不符")
+        temporary.replace(destination)
+        return destination
+    except urllib.error.HTTPError as exc:
+        exc.close()
+        raise
+    finally:
+        if temporary:
+            temporary.unlink(missing_ok=True)
+
+
 def download_image(url, save_path):
-    """Download a single image with retries."""
-    max_retries = 3
-    for attempt in range(max_retries):
+    for attempt in range(3):
         try:
-            req = urllib.request.Request(url, headers=HEADERS)
-            response = urllib.request.urlopen(req, timeout=30, context=SSL_CTX)
-            data = response.read()
-            if len(data) < 1000:
-                print(f"    WARNING: Very small file ({len(data)} bytes), might be error page")
-            with open(save_path, 'wb') as f:
-                f.write(data)
+            fetch_image(url, Path(save_path))
             return True
-        except Exception as e:
-            if attempt < max_retries - 1:
-                continue
-            print(f"    FAILED: {e}")
-            return False
+        except (OSError, IncompleteRead, ValueError) as exc:
+            if isinstance(exc, urllib.error.HTTPError) and exc.code not in (408, 429, 500, 502, 503, 504):
+                print(f"    FAILED: {exc}")
+                return False
+            if attempt == 2:
+                print(f"    FAILED: {exc}")
     return False
 
 
